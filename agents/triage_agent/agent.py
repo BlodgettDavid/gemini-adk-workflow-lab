@@ -1,6 +1,15 @@
 """Root coordinator agent for CS & Software Engineering Support Triage."""
 
+
+#Update the import in agents/triage_agent/agent.py to 
+#import ContextCacheConfig from google.adk.agents.context_cache_config 
+#(and if App isn't in google.adk.apps, check google.adk.apps.app):
+
+
 from google.adk.agents import Agent
+#changed from google.adk.agents import Agent, ContextCacheConfig
+from google.adk.agents.context_cache_config import ContextCacheConfig
+from google.adk.apps import App
 
 from .config import get_model_name
 from .sub_agents import concept_agent, debugging_agent, setup_agent
@@ -23,3 +32,14 @@ root_agent = Agent(
     tools=[classify_request_priority],
     sub_agents=[debugging_agent, concept_agent, setup_agent],
 )
+
+app = App(
+    name="triage_agent",
+    root_agent=root_agent,
+    context_cache_config=ContextCacheConfig(
+        min_tokens=2048,
+        ttl_seconds=600,
+        cache_intervals=5,
+    ),
+)
+

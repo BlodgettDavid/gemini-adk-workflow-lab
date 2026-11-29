@@ -61,17 +61,15 @@ def classify_request_priority(prompt: str) -> dict[str, str | list[str]]:
 
 
 def build_diagnostic_checklist(category: str) -> dict[str, str | list[str]]:
-    """Return a 
-        deterministic intake checklist for a given triage category.
+    """Return a canonical, non-duplicated intake checklist for a given triage category.
+
     Args:
-        category: One of 'debugging', 
-        'concept', 
-        or 'setup'.
+        category: One of 'debugging', 'concept', or 'setup'.
 
     Returns:
-        A dictionary with 
-            normalized category 
-            and ordered verification steps.
+        A dictionary with normalized category and ordered verification steps.
+        Agents should treat these steps as the single checklist source rather than
+        repeating overlapping checklist items in prose.
     """
     normalized = category.strip().lower()
     checklists: dict[str, list[str]] = {

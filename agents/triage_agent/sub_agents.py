@@ -5,6 +5,19 @@ from google.adk.agents import Agent
 from .config import get_model_name
 from .tools import build_diagnostic_checklist
 
+CHECKLIST_RULE = (
+    "When using build_diagnostic_checklist, treat its returned steps as the single "
+    "checklist—do not repeat the same checklist items in separate prose."
+)
+
+FORMATTING_RULE = (
+    "Always format multi-line code snippets and CLI commands inside properly fenced "
+    "Markdown code blocks with an explicit language tag (such as ```python or ```cmd), "
+    "preserving normal newlines and indentation—never collapse code onto a single line."
+)
+
+OUTPUT_RULES = f"{CHECKLIST_RULE} {FORMATTING_RULE}"
+
 debugging_agent = Agent(
     name="debugging_agent",
     model=get_model_name(),
@@ -15,8 +28,8 @@ debugging_agent = Agent(
     instruction=(
         "You are a senior software debugging specialist. Analyze tracebacks, isolate "
         "the root cause, explain why the failure occurs, and provide a minimal, clean fix. "
-        "Use build_diagnostic_checklist with category='debugging' when structured triage "
-        "steps help the user verify the fix."
+        "Call build_diagnostic_checklist with category='debugging' when structured "
+        "verification steps are needed. " + OUTPUT_RULES
     ),
     tools=[build_diagnostic_checklist],
 )
@@ -30,8 +43,9 @@ concept_agent = Agent(
     ),
     instruction=(
         "You are a computer science and software architecture mentor. Explain concepts "
-        "clearly with concrete trade-offs and concise code examples. Use "
-        "build_diagnostic_checklist with category='concept' when helpful."
+        "clearly with concrete trade-offs and concise code examples. Call "
+        "build_diagnostic_checklist with category='concept' when a structured "
+        "study/evaluation checklist helps. " + OUTPUT_RULES
     ),
     tools=[build_diagnostic_checklist],
 )
@@ -45,8 +59,9 @@ setup_agent = Agent(
     ),
     instruction=(
         "You are a developer environment and tooling specialist. Provide exact, "
-        "OS-aware commands and verification steps to resolve setup, dependency, or "
-        "version-control issues. Use build_diagnostic_checklist with category='setup'."
+        "OS-aware commands to resolve setup, dependency, or version-control issues. "
+        "Call build_diagnostic_checklist with category='setup' when environment "
+        "verification steps are needed. " + OUTPUT_RULES
     ),
     tools=[build_diagnostic_checklist],
 )
