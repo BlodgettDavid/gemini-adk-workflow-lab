@@ -142,18 +142,52 @@ async def test_in_memory_session_persists_state_and_output_key(monkeypatch):
             )
             return
 
-        structured_payload = SpecialistResponse(
-            category="setup",
-            urgency="medium",
-            summary="Create and activate .venv before installing packages.",
-            checklist_steps=["Verify Python version", "Activate .venv"],
-            code_example="python -m venv .venv",
+        if call_count == 2:
+            structured_payload = SpecialistResponse(
+                category="setup",
+                urgency="medium",
+                summary="Create and activate .venv before installing packages.",
+                checklist_steps=["Verify Python version", "Activate .venv"],
+                code_example="python -m venv .venv",
+            ).model_dump_json()
+
+            yield LlmResponse(
+                content=types.Content(
+                    role="model",
+                    parts=[types.Part.from_text(text=structured_payload)],
+                )
+            )
+            return
+
+        if call_count == 3:
+            yield LlmResponse(
+                content=types.Content(
+                    role="model",
+                    parts=[
+                        types.Part.from_function_call(
+                            name="transfer_to_agent",
+                            args={"agent_name": "debugging_agent"},
+                        )
+                    ],
+                )
+            )
+            return
+
+        debug_payload = SpecialistResponse(
+            category="debugging",
+            urgency="high",
+            summary="Inspect the dictionary key access where KeyError is raised.",
+            checklist_steps=[
+                "Capture the exact exception type and full stack trace.",
+                "Verify dictionary keys before indexing.",
+            ],
+            code_example="value = data.get('missing_key')",
         ).model_dump_json()
 
         yield LlmResponse(
             content=types.Content(
                 role="model",
-                parts=[types.Part.from_text(text=structured_payload)],
+                parts=[types.Part.from_text(text=debug_payload)],
             )
         )
 
@@ -162,13 +196,17 @@ async def test_in_memory_session_persists_state_and_output_key(monkeypatch):
     session_service = InMemorySessionService()
     app_name = "triage_agent"
     user_id = "test_user"
-    session_id = "session_iter3_1"
+    session_id = "session_iter3_2_turns"
 
     await session_service.create_session(
         app_name=app_name,
         user_id=user_id,
         session_id=session_id,
-        state={},
+        state={
+            "triage_history": [
+                {"category": "setup", "urgency": "medium", "prompt_preview": "How do I set up a venv on Windows?"}
+            ]
+        },
     )
 
     runner = Runner(
@@ -183,15 +221,51 @@ async def test_in_memory_session_persists_state_and_output_key(monkeypatch):
     async for _ in runner.run_async(user_id=user_id, session_id=session_id, new_message=turn1):
         pass
 
+    after_turn1 = await session_service.get_session(
+        app_name=app_name,
+        user_id=user_id,
+        session_id=session_id,
+    )
+    assert after_turn1 is not None
+    assert "specialist_response" in after_turn1.state
+    turn1_response = SpecialistResponse.model_validate_json(
+        after_turn1.state["specialist_response"]
+        if isinstance(after_turn1.state["specialist_response"], str)
+        else json.dumps(after_turn1.state["specialist_response"])
+    )
+    assert turn1_response.category == "setup"
+
+    # Append Turn 2 triage history entry and run follow-up debugging turn in same session
+    live_session = session_service.sessions[app_name][user_id][session_id]
+    updated_history = list(live_session.state.get("triage_history", []))
+    updated_history.append(
+        {
+            "category": "debugging",
+            "urgency": "high",
+            "prompt_preview": "Traceback KeyError in my script",
+        }
+    )
+    live_session.state["triage_history"] = updated_history
+
+    turn2 = types.Content(
+        role="user",
+        parts=[types.Part.from_text(text="Traceback KeyError in my script")],
+    )
+    async for _ in runner.run_async(user_id=user_id, session_id=session_id, new_message=turn2):
+        pass
+
     session = await session_service.get_session(
         app_name=app_name,
         user_id=user_id,
         session_id=session_id,
     )
     assert session is not None
-    assert "specialist_response" in session.state
+    assert len(session.state["triage_history"]) == 2
+    assert session.state["triage_history"][0]["category"] == "setup"
+    assert session.state["triage_history"][1]["category"] == "debugging"
 
     raw_output = session.state["specialist_response"]
     parsed_data = json.loads(raw_output) if isinstance(raw_output, str) else raw_output
     validated = SpecialistResponse.model_validate(parsed_data)
-    assert validated.category == "setup"
+    assert validated.category == "debugging"
+    assert validated.urgency == "high"

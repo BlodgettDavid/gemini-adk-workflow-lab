@@ -9,6 +9,9 @@ A portable, local-first multi-agent workflow built with the Google Agent Develop
   - `debugging_agent` (high urgency): Root-cause analysis, minimal fixes, and diagnostic checklists via `build_diagnostic_checklist(category="debugging")`.
   - `setup_agent` (medium urgency): Environment, tooling, and Windows/venv troubleshooting with `build_diagnostic_checklist(category="setup")`.
   - `concept_agent` (low urgency): Conceptual explanations, trade-offs, and concise code examples with `build_diagnostic_checklist(category="concept")`.
+- **Structured Outputs & Multi-Turn State (`agents/triage_agent/schemas.py`, `agents/triage_agent/tools.py`, `agents/triage_agent/sub_agents.py`):**
+  - **Structured Response Schema:** Defines `SpecialistResponse` (`category`, `urgency`, `summary`, `checklist_steps`, `code_example`) in `schemas.py` and binds specialist sub-agents with `output_key="specialist_response"`.
+  - **Stateful Triage & Session Persistence:** `classify_request_priority` and `build_diagnostic_checklist` accept `ToolContext` to track `last_category`, `last_urgency`, `last_signals`, `triage_history`, `last_checklist_category`, and `last_checklist_steps` across turns with `InMemorySessionService` / `Runner`.
 - **Refinements & App Context Caching (`agents/triage_agent/agent.py`, `agents/triage_agent/tools.py`):**
   - **Checklist Deduplication:** `build_diagnostic_checklist` serves as the single source of deterministic checklist steps, paired with `CHECKLIST_RULE` so specialists do not repeat identical checklist items in prose.
   - **Code & Command Formatting:** `FORMATTING_RULE` instructs specialist agents to preserve multi-line indentation and line breaks inside fenced Markdown code blocks (` ```python `, ` ```cmd `, etc.).
@@ -22,13 +25,13 @@ A portable, local-first multi-agent workflow built with the Google Agent Develop
 ## Local Setup
 
 1. Create and activate a virtual environment:
-   - Windows `cmd.exe`:
+  - Windows `cmd.exe`:
      ```cmd
      python -m venv .venv
      .venv\Scripts\activate.bat
      pip install -r requirements.txt
      ```
-   - PowerShell:
+  - PowerShell:
      ```powershell
      python -m venv .venv
      .\.venv\Scripts\Activate.ps1
@@ -71,10 +74,11 @@ From the repository root with `.venv` active:
   adk web agents
   ```
   Use this when you want full event timelines, tool payloads, or session state traces. On Windows, ADK automatically forces `--no-reload` so subprocess/tool execution works cleanly.
-- **Unit & Integration Tests:**
+- **Unit & Integration Tests (`tests/test_triage_workflow.py`):**
   ```cmd
-  pytest
+  pytest -v
   ```
+  Covers schema validation, `ToolContext` state tracking, `output_key` wiring, and multi-turn `InMemorySessionService` / `Runner` state persistence.
 
 ### Troubleshooting Model Errors
 

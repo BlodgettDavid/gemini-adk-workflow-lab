@@ -1,4 +1,5 @@
-from typing import Literal
+import json
+from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 TriageCategory = Literal["debugging", "setup", "concept"]
@@ -23,3 +24,9 @@ class SpecialistResponse(BaseModel):
         default=None,
         description="Optional multi-line code or shell command block preserving indentation.",
     )
+
+
+def parse_specialist_response(raw: str | dict[str, Any]) -> SpecialistResponse:
+    """Validate a JSON string or mapping into a SpecialistResponse."""
+    payload = json.loads(raw) if isinstance(raw, str) else raw
+    return SpecialistResponse.model_validate(payload)
