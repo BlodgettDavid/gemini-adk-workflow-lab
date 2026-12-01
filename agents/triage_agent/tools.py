@@ -1,36 +1,47 @@
-"""
-Deterministic local Python tools for 
-    CS & Software Engineering triage.
-"""
+"""Deterministic local Python tools for CS & Software Engineering triage."""
 
 from typing import Literal
+
+from google.adk.tools.tool_context import ToolContext
 
 CategoryType = Literal["debugging", "concept", "setup"]
 
 
-def classify_request_priority(prompt: str) -> dict[str, str | list[str]]:
-    """Classify an incoming engineering request by 
-        category 
-        and urgency level.
-
-    Args:
-        prompt: 
-            The raw user question
-            error log
-            or support request.
-
-    Returns:
-        A dictionary containing 
-            the inferred category
-            urgency level
-            and matched signals.
-    """
+def classify_request_priority(
+    prompt: str,
+    tool_context: ToolContext | None = None,
+) -> dict[str, str | list[str]]:
+    """Classify an incoming engineering request by category and urgency level."""
     text = prompt.lower()
     signals: list[str] = []
 
-    debug_keywords = ("traceback", "exception", "error", "bug", "failing", "assert", "crash")
-    setup_keywords = ("install", "pip", "venv", "git", "path", "environment", "permission", "cli")
-    concept_keywords = ("how does", "explain", "difference between", "architecture", "big o", "pattern")
+    debug_keywords = (
+        "traceback",
+        "exception",
+        "error",
+        "bug",
+        "failing",
+        "assert",
+        "crash",
+    )
+    setup_keywords = (
+        "install",
+        "pip",
+        "venv",
+        "git",
+        "path",
+        "environment",
+        "permission",
+        "cli",
+    )
+    concept_keywords = (
+        "how does",
+        "explain",
+        "difference between",
+        "architecture",
+        "big o",
+        "pattern",
+    )
 
     if any(k in text for k in debug_keywords):
         category: CategoryType = "debugging"
@@ -53,6 +64,23 @@ def classify_request_priority(prompt: str) -> dict[str, str | list[str]]:
     else:
         urgency = "low"
 
+    if tool_context is not None:
+        state = tool_context.state
+        state["last_category"] = category
+        state["last_urgency"] = urgency
+        state["last_signals"] = signals
+
+        history = list(state.get("triage_history", []))
+        history.append(
+            {
+                "category": category,
+                "urgency": urgency,
+                "signals": signals,
+                "prompt_preview": prompt[:120],
+            }
+        )
+        state["triage_history"] = history
+
     return {
         "category": category,
         "urgency": urgency,
@@ -60,17 +88,11 @@ def classify_request_priority(prompt: str) -> dict[str, str | list[str]]:
     }
 
 
-def build_diagnostic_checklist(category: str) -> dict[str, str | list[str]]:
-    """Return a canonical, non-duplicated intake checklist for a given triage category.
-
-    Args:
-        category: One of 'debugging', 'concept', or 'setup'.
-
-    Returns:
-        A dictionary with normalized category and ordered verification steps.
-        Agents should treat these steps as the single checklist source rather than
-        repeating overlapping checklist items in prose.
-    """
+def build_diagnostic_checklist(
+    category: str,
+    tool_context: ToolContext | None = None,
+) -> dict[str, str | list[str]]:
+    """Return a canonical, non-duplicated intake checklist for a given triage category."""
     normalized = category.strip().lower()
     checklists: dict[str, list[str]] = {
         "debugging": [
@@ -92,6 +114,11 @@ def build_diagnostic_checklist(category: str) -> dict[str, str | list[str]]:
 
     steps = checklists.get(normalized, checklists["concept"])
     resolved_category = normalized if normalized in checklists else "concept"
+
+    if tool_context is not None:
+        state = tool_context.state
+        state["last_checklist_category"] = resolved_category
+        state["last_checklist_steps"] = steps
 
     return {
         "category": resolved_category,
