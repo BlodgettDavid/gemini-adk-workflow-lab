@@ -6,8 +6,9 @@ from .config import get_model_name
 from .tools import build_diagnostic_checklist
 
 CHECKLIST_RULE = (
-    "When using build_diagnostic_checklist, treat its returned steps as the single "
-    "checklist—do not repeat the same checklist items in separate prose."
+    "When calling build_diagnostic_checklist, use its returned steps as the sole "
+    "checklist—do not create a 'Diagnostic Checklist' prose section or repeat its "
+    "items elsewhere in the response."
 )
 
 FORMATTING_RULE = (
@@ -32,6 +33,7 @@ debugging_agent = Agent(
         "verification steps are needed. " + OUTPUT_RULES
     ),
     tools=[build_diagnostic_checklist],
+    output_key="specialist_response",
 )
 
 concept_agent = Agent(
@@ -48,6 +50,7 @@ concept_agent = Agent(
         "study/evaluation checklist helps. " + OUTPUT_RULES
     ),
     tools=[build_diagnostic_checklist],
+    output_key="specialist_response",
 )
 
 setup_agent = Agent(
@@ -64,4 +67,5 @@ setup_agent = Agent(
         "verification steps are needed. " + OUTPUT_RULES
     ),
     tools=[build_diagnostic_checklist],
+    output_key="specialist_response",
 )
